@@ -62,7 +62,7 @@
 - `const controller = new AbortController();` ← `fetch(url, { signal: controller.signal })` ← در cleanup: `controller.abort();`
 - `request` در `api.ts` یک گزینه‌ی `signal` بگیرد.
 - تشخیص لغو: `err instanceof DOMException && err.name === 'AbortError'`
-- برای rollback دو action به reducer اضافه کنید: یکی که آیتم را برمی‌دارد و یکی که آن را در index قبلی‌اش برمی‌گرداند.
+- یک راه ساده برای rollback: آیتم را واقعاً از آرایه برندارید؛ `id` آن را در یک فهرست «در حال حذف» بگذارید و موقع نمایش پنهانش کنید. اگر سرور خطا داد فقط `id` را از آن فهرست بردارید و آیتم خودش سر جای قبلی‌اش برمی‌گردد.
 - برای ساختن خطا روی حذف خوش‌بینانه: آیتم را در یک تب دیگر حذف کنید، یا سرور را خاموش کنید و «حذف» بزنید.
 
 ## کِی تمام است؟
