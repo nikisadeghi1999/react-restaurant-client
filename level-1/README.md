@@ -6,8 +6,8 @@
 
 ## قبل از شروع
 
-1. Node نسخه‌ی ۲۰ یا بالاتر داشته باشید.
-2. در ریپوی S06 خودتان، کنار پوشه‌ی `src` سرور، یک پروژه‌ی جدید بسازید: `npm create vite@latest client -- --template react-ts` و بعد `cd client && npm install && npm run dev`.
+1. Node نسخه‌ی ۲۲٫۱۲ یا بالاتر داشته باشید (همان که سرور S06 لازم دارد).
+2. یک پروژه‌ی جدید در پوشه‌ای **جدا از ریپوی S06** بسازید (ریپوی سرور بین تیم‌ها مشترک است): `npm create vite@latest restaurant-client -- --template react-ts` و بعد `cd restaurant-client && npm install && npm run dev`. برایش یک ریپوی git مخصوص تیم خودتان بسازید.
 3. محتوای نمونه‌ی `src/App.tsx` و `src/App.css` را پاک کنید. `<StrictMode>` را در `src/main.tsx` **نگه دارید**؛ در سطح‌های بعد به آن نیاز داریم.
 
 ## داستان
