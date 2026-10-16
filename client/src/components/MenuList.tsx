@@ -1,22 +1,22 @@
-import { MENU } from "../data";
+import type { MenuItem } from "../types";
 import { PrintItem } from "./MenuItemRow";
 
-function GetItem() {
-  if (MENU.length === 0) {
-    return <p>the Menu is empty</p>;
-  } else {
-    return (
-      <>
-        <ul className="list-group">
-          {MENU.map((item, index) => (
-            <li key={index} className="list-group-item">
-              {PrintItem(item)}
-            </li>
-          ))}
-        </ul>
-      </>
-    );
+interface MenuListProps {
+  items: MenuItem[];
+  onDelete: (id: number) => void;
+}
+function MenuList(props: MenuListProps) {
+  if (props.items.length === 0) {
+    return <p>منو خالی است</p>;
   }
+
+  return (
+    <ul className="list-group">
+      {props.items.map((item) => (
+        <PrintItem key={item.id} item={item} onDelete={props.onDelete} />
+      ))}
+    </ul>
+  );
 }
 
-export default GetItem;
+export default MenuList;

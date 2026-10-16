@@ -3,3 +3,4 @@ export interface MenuItem {
   name: string;
   price: number;
 }
+export type SortMode = "none" | "asc" | "desc";

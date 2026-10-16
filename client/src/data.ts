@@ -1,4 +1,4 @@
-import type {MenuItem} from "./types"
+import type { MenuItem } from "./types";
 export const MENU: MenuItem[] = [
   { id: 1, name: "Classic Burger", price: 12.99 },
   { id: 2, name: "Margherita Pizza", price: 10.5 },
