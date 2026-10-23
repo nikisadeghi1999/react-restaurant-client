@@ -1,36 +1,55 @@
 import MenuList from "./components/MenuList";
-import { useState } from "react";
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import { AddItemForm } from "./components/AddItemForm";
 import type { MenuItem, SortMode, MenuState } from "./types";
 
 function App() {
-  //state for retry
+  // State for retry
   const [retryCount, setRetryCount] = useState(0);
-  // state for status loading or ready or error
-  const [menuState, setMenuState] = useState<MenuState>({ status: "loading" });
 
-  // state for search
+  // State for loading, ready, or error
+  const [menuState, setMenuState] = useState<MenuState>({
+    status: "loading",
+  });
+
+  // State for search
   const [query, setQuery] = useState("");
 
-  // state sort items
+  // State for sorting
   const [sortMode, setSortMode] = useState<SortMode>("none");
 
-  //use effect level4
+  // State for delete error
+  const [deleteError, setDeleteError] = useState<{
+    id: number;
+    message: string;
+  } | null>(null);
+
+  // State for the item currently being deleted
+  const [deletingItemId, setDeletingItemId] = useState<number | null>(null);
+
+  // Fetch menu from the server
   useEffect(() => {
     let ignore = false;
+
     async function loadMenu() {
       try {
         const response = await fetch("/menu");
+
         if (!response.ok) {
           throw new Error("Failed to fetch menu data");
         }
-        const data = await response.json();
+
+        const data: MenuItem[] = await response.json();
+
         if (!ignore) {
-          setMenuState({ status: "ready", items: data });
+          setMenuState({
+            status: "ready",
+            items: data,
+          });
         }
       } catch (error) {
-        console.log(error);
+        console.error(error);
+
         if (!ignore) {
           setMenuState({
             status: "error",
@@ -41,43 +60,132 @@ function App() {
     }
 
     loadMenu();
+
     return () => {
       ignore = true;
     };
   }, [retryCount]);
-  // add items and generate id
-  function addMenuItem(item: { name: string; price: number }) {
+
+  // Add item: send POST request to the server
+  async function addMenuItem(item: { name: string; price: number }) {
+    let response: Response;
+
+    try {
+      response = await fetch("/menu", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(item),
+      });
+    } catch {
+      throw new Error("ارتباط با سرور برقرار نشد");
+    }
+
+    // Handle unsuccessful responses
+    if (!response.ok) {
+      if (
+        response.status === 502 ||
+        response.status === 503 ||
+        response.status === 504
+      ) {
+        throw new Error("ارتباط با سرور برقرار نشد");
+      }
+
+      let errorMessage = "ارتباط با سرور برقرار نشد";
+
+      try {
+        const data = await response.json();
+
+        if (typeof data?.error?.message === "string") {
+          errorMessage = data.error.message;
+        }
+      } catch {
+        // Keep the generic message if the response is not valid JSON
+      }
+
+      throw new Error(errorMessage);
+    }
+
+    // Read the successfully created item
+    const newItem: MenuItem = await response.json();
+
+    // Add the new item to the menu
     setMenuState((prevState) => {
       if (prevState.status !== "ready") {
         return prevState;
       }
 
-      const maxId = prevState.items.reduce((accumulator, currentItem) => {
-        return Math.max(accumulator, currentItem.id);
-      }, 0);
-      const newId = maxId + 1;
       return {
         status: "ready",
-        items: [...prevState.items, { ...item, id: newId }],
+        items: [...prevState.items, newItem],
       };
     });
   }
-  //delete item
-  function handleDeleteItem(id: number) {
-    setMenuState((prevState) => {
-      if (prevState.status !== "ready") {
-        return prevState;
+
+  // Delete item: send DELETE request to the server
+  async function handleDeleteItem(id: number) {
+    setDeleteError(null);
+    setDeletingItemId(id);
+
+    try {
+      const response = await fetch(`/menu/${id}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        if (
+          response.status === 502 ||
+          response.status === 503 ||
+          response.status === 504
+        ) {
+          throw new Error("ارتباط با سرور برقرار نشد");
+        }
+
+        let errorMessage = "ارتباط با سرور برقرار نشد";
+
+        try {
+          const data = await response.json();
+
+          if (typeof data?.error?.message === "string") {
+            errorMessage = data.error.message;
+          }
+        } catch {
+          // Keep the generic message if the response is not valid JSON
+        }
+
+        throw new Error(errorMessage);
       }
 
-      const updateItems = prevState.items.filter((item) => item.id !== id);
+      // DELETE success may return 204 No Content
+      setMenuState((prevState) => {
+        if (prevState.status !== "ready") {
+          return prevState;
+        }
 
-      return {
-        status: "ready",
-        items: updateItems,
-      };
-    });
+        return {
+          status: "ready",
+          items: prevState.items.filter((item) => item.id !== id),
+        };
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        setDeleteError({
+          id,
+          message: error.message,
+        });
+      } else {
+        setDeleteError({
+          id,
+          message: "خطای غیرمنتظره‌ای رخ داد",
+        });
+      }
+    } finally {
+      setDeletingItemId(null);
+    }
   }
-  //sort items
+
+  // Change sorting mode
   function handleSort() {
     if (sortMode === "none") {
       setSortMode("asc");
@@ -87,20 +195,26 @@ function App() {
       setSortMode("none");
     }
   }
-  //search items and calculate average price
+
+  // Search menu items
   let result: MenuItem[] = [];
+
   if (menuState.status === "ready") {
     result = menuState.items.filter((item) => {
       return item.name.toLowerCase().includes(query.trim().toLowerCase());
     });
   }
 
+  // Sort filtered results
   const sortedItems = [...result];
+
   if (sortMode === "asc") {
     sortedItems.sort((a, b) => a.price - b.price);
   } else if (sortMode === "desc") {
     sortedItems.sort((a, b) => b.price - a.price);
   }
+
+  // Calculate result count and average price
   const resultCount = result.length;
 
   const totalPrice = result.reduce((total, item) => {
@@ -112,13 +226,15 @@ function App() {
   const totalItems = menuState.status === "ready" ? menuState.items.length : 0;
 
   return (
-    <>
-      <h1>Menu List</h1>
+    <main className="mx-auto max-w-4xl p-6 text-left">
+      {" "}
+      <h1 className="text-3xl font-bold text-blue-600 ">Menu List</h1>
       {menuState.status === "loading" ? (
         <p>menu is loading...</p>
       ) : menuState.status === "error" ? (
         <>
           <p>{menuState.message}</p>
+
           <button
             onClick={() => {
               setMenuState({ status: "loading" });
@@ -131,13 +247,16 @@ function App() {
       ) : (
         <>
           <p>ready...</p>
+
           <AddItemForm onAdd={addMenuItem} />
+
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search menu"
           />
+
           <button onClick={handleSort}>
             {sortMode === "none"
               ? "Sort: None"
@@ -145,21 +264,29 @@ function App() {
                 ? "Sort: Cheapest First"
                 : "Sort: Most Expensive First"}
           </button>
-          <p>
+
+          <p className="my-4 rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600">
             {resultCount} items out of {totalItems}
             {" · "}
             Average price: ${averagePrice.toFixed(2)}
           </p>
+
           {totalItems === 0 ? (
             <p>منو خالی است</p>
           ) : sortedItems.length === 0 ? (
             <p>چیزی با این نام پیدا نشد</p>
           ) : (
-            <MenuList items={sortedItems} onDelete={handleDeleteItem} />
+            <MenuList
+              items={sortedItems}
+              onDelete={handleDeleteItem}
+              deletingItemId={deletingItemId}
+              deleteError={deleteError}
+            />
           )}
         </>
       )}
-    </>
+    </main>
   );
 }
+
 export default App;

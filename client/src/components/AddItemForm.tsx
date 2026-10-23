@@ -1,10 +1,12 @@
 import type { MenuItem } from "../types";
 import { useRef, useState, useId } from "react";
 export function AddItemForm(props: {
-  onAdd: (item: Omit<MenuItem, "id">) => void;
+  onAdd: (item: Omit<MenuItem, "id">) => Promise<void>;
 }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const id = useId();
   function handleNameChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -13,37 +15,41 @@ export function AddItemForm(props: {
   function handlePriceChange(e: React.ChangeEvent<HTMLInputElement>) {
     setPrice(e.target.value);
   }
-  const handleSubmit = (e: React.SyntheticEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setErrorMessage("");
+    setIsSubmitting(true);
 
-    if (!validateForm()) {
-      return;
+    try {
+      if (name.trim() === "") {
+        setErrorMessage("name is required");
+        return;
+      }
+      if (price.trim() === "" || isNaN(Number(price)) || Number(price) <= 0) {
+        setErrorMessage("price must be a positive number");
+        return;
+      }
+      const newItem: Omit<MenuItem, "id"> = {
+        name: name.trim(),
+        price: Number(price),
+      };
+
+      await props.onAdd(newItem);
+      setName("");
+      setPrice("");
+    } catch (error) {
+      if (error instanceof Error) {
+        setErrorMessage(error.message);
+      } else {
+        setErrorMessage("خطای غیرمنتظره‌ای رخ داد");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
 
-    const newItem: Omit<MenuItem, "id"> = {
-      name: name.trim(),
-      price: parseFloat(price),
-    };
-    props.onAdd(newItem);
-    setName("");
-    setPrice("");
     nameInputRef.current?.focus();
   };
-  const validateForm = () => {
-    if (name.trim() === "") {
-      alert("name is required");
-      return false;
-    } else if (
-      price.trim() === "" ||
-      isNaN(parseFloat(price)) ||
-      parseFloat(price) <= 0
-    ) {
-      alert("price must be a positive number");
-      return false;
-    }
 
-    return true;
-  };
   return (
     <>
       <form onSubmit={handleSubmit}>
@@ -64,7 +70,10 @@ export function AddItemForm(props: {
           onChange={handlePriceChange}
         />
         <br />
-        <button type="submit">Add Item</button>
+        {errorMessage !== "" && <p>{errorMessage}</p>}
+        <button type="submit" disabled={isSubmitting}>
+          Add Item
+        </button>
       </form>
     </>
   );
